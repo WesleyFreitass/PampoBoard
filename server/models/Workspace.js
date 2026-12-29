@@ -51,6 +51,11 @@ const workspaceSchema = new mongoose.Schema(
       unique: true,
       sparse: true,
     },
+    // Monotonically incremented on every board sync so clients can poll version in 1s cheaply
+    syncVersion: {
+      type: Number,
+      default: 0,
+    },
   },
   {
     timestamps: true,

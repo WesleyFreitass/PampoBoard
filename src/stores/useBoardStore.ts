@@ -21,6 +21,7 @@ const STORAGE_KEY = 'pampo_board_mvp_v2';
 
 interface SyncBaseline {
   initialized: boolean;
+  version: number | null;
   cards: Map<string, string>;
   connections: Map<string, string>;
   zones: Map<string, string>;
@@ -241,6 +242,7 @@ export function useBoardStore() {
     if (!baselineRef.current[wsId]) {
       baselineRef.current[wsId] = {
         initialized: false,
+        version: null,
         cards: new Map(),
         connections: new Map(),
         zones: new Map(),
@@ -250,18 +252,20 @@ export function useBoardStore() {
   };
 
   // Treat `remote` as the exact server state (used right after a full load)
-  const resetBaseline = (wsId: string, remote: { cards?: any[]; connections?: any[]; zones?: any[] }) => {
+  const resetBaseline = (wsId: string, remote: { cards?: any[]; connections?: any[]; zones?: any[]; version?: number }) => {
     const b = getBaseline(wsId);
     b.initialized = true;
+    b.version = remote.version ?? 0;
     b.cards = new Map((remote.cards || []).map((i: any) => [i.id, JSON.stringify(i)]));
     b.connections = new Map((remote.connections || []).map((i: any) => [i.id, JSON.stringify(i)]));
     b.zones = new Map((remote.zones || []).map((i: any) => [i.id, JSON.stringify(i)]));
   };
 
   // Merge a fresh server snapshot into the local state without losing unsynced local edits
-  const applyRemote = useCallback((wsId: string, remote: { cards?: any[]; connections?: any[]; zones?: any[] }) => {
+  const applyRemote = useCallback((wsId: string, remote: { cards?: any[]; connections?: any[]; zones?: any[]; version?: number }) => {
     const b = getBaseline(wsId);
     b.initialized = true;
+    if (remote.version !== undefined) b.version = remote.version;
     const c = mergeWorkspaceItems(cardsRef.current, remote.cards || [], wsId, b.cards);
     const n = mergeWorkspaceItems(connectionsRef.current, remote.connections || [], wsId, b.connections);
     const z = mergeWorkspaceItems(zonesRef.current, remote.zones || [], wsId, b.zones);
@@ -271,34 +275,59 @@ export function useBoardStore() {
     setSyncTick((t) => t + 1); // lets the push effect flush local-only items
   }, []);
 
-  const activeWorkspace = workspaces.find((w) => w.id === activeWorkspaceId);
-  const isActiveShared = !!activeWorkspace && (!!activeWorkspace.isShared || activeWorkspace.isOwner === false);
+  // Refresh workspace metadata on session restore so shared status/members stay current
+  useEffect(() => {
+    if (!user || !api.auth.hasToken()) return;
+    api.workspaces
+      .list()
+      .then((remote) => {
+        if (remote && remote.length > 0) setWorkspaces(remote);
+      })
+      .catch(() => {});
+  }, [user]);
 
-  // Initial pull for the active board + periodic refresh while it is shared
+  // Initial pull for the active board + lightweight 1s version polling for bidirectional sync
   useEffect(() => {
     if (!user || !activeWorkspaceId || !api.auth.hasToken()) return;
     let cancelled = false;
+    let inFlight = false;
+    const wsId = activeWorkspaceId;
 
-    const pull = async () => {
+    const pullFull = async () => {
+      const remote = await api.boards.get(wsId);
+      if (!cancelled && remote) applyRemote(wsId, remote);
+    };
+
+    const tick = async () => {
+      if (inFlight || cancelled) return;
+      inFlight = true;
       try {
-        const remote = await api.boards.get(activeWorkspaceId);
-        if (!cancelled && remote) applyRemote(activeWorkspaceId, remote);
+        const base = getBaseline(wsId);
+        if (!base.initialized) {
+          await pullFull();
+        } else {
+          const { version } = await api.boards.getVersion(wsId);
+          if (!cancelled && version !== base.version) {
+            await pullFull();
+          }
+        }
       } catch {
         /* offline or no access: keep working locally */
+      } finally {
+        inFlight = false;
       }
     };
 
-    if (!getBaseline(activeWorkspaceId).initialized) pull();
+    tick();
 
-    if (!isActiveShared) return () => { cancelled = true; };
     const interval = setInterval(() => {
-      if (!document.hidden) pull();
-    }, 5000);
+      if (!document.hidden) tick();
+    }, 1000);
     return () => {
       cancelled = true;
       clearInterval(interval);
     };
-  }, [user, activeWorkspaceId, isActiveShared, applyRemote]);
+  }, [user, activeWorkspaceId, applyRemote]);
 
   // Debounced push of local changes (only what changed)
   useEffect(() => {
@@ -331,9 +360,11 @@ export function useBoardStore() {
         !dc.changed.length && !dc.removed.length && !dn.changed.length && !dn.removed.length && !dz.changed.length && !dz.removed.length;
       if (nothing) return;
 
+      const prevVersion = base.version;
+
       try {
         setIsCloudSyncing(true);
-        await api.boards.sync(wsId, {
+        const res = await api.boards.sync(wsId, {
           cards: dc.changed.map((x) => x.item),
           connections: dn.changed.map((x) => x.item),
           zones: dz.changed.map((x) => x.item),
@@ -345,13 +376,17 @@ export function useBoardStore() {
         dc.removed.forEach((id) => base.cards.delete(id));
         dn.removed.forEach((id) => base.connections.delete(id));
         dz.removed.forEach((id) => base.zones.delete(id));
+        // Advance local version only if no collaborator wrote in between; otherwise the next 1s tick pulls their edit
+        if (res.version !== undefined && prevVersion !== null && res.version === prevVersion + 1) {
+          base.version = res.version;
+        }
         setLastCloudSyncedAt(Date.now());
       } catch (err) {
         console.warn('Sincronização em nuvem offline fallback:', err);
       } finally {
         setIsCloudSyncing(false);
       }
-    }, 1500);
+    }, 350);
 
     return () => {
       if (syncTimeoutRef.current) clearTimeout(syncTimeoutRef.current);

@@ -180,12 +180,16 @@ export const api = {
   },
 
   boards: {
+    async getVersion(workspaceId: string) {
+      return request<{ version: number }>(`/boards/${workspaceId}/version`);
+    },
+
     async get(workspaceId: string) {
-      return request<{ cards: any[]; connections: any[]; zones: any[] }>(`/boards/${workspaceId}`);
+      return request<{ cards: any[]; connections: any[]; zones: any[]; version?: number }>(`/boards/${workspaceId}`);
     },
 
     async sync(workspaceId: string, data: BoardSyncPayload) {
-      return request<{ success: boolean; timestamp: number }>(`/boards/${workspaceId}/sync`, {
+      return request<{ success: boolean; version?: number; timestamp: number }>(`/boards/${workspaceId}/sync`, {
         method: 'POST',
         body: JSON.stringify(data),
       });

@@ -267,7 +267,7 @@ export const ShareModal: React.FC<ShareModalProps> = ({
         )}
 
         <p className="text-[11px] text-neutral-400 mt-4 text-center">
-          Colaboradores editam em tempo quase real (atualização a cada poucos segundos). O link público é somente leitura.
+          Colaboradores editam em tempo quase real (atualização a cada 1 segundo). O link público é somente leitura.
         </p>
       </div>
     </div>

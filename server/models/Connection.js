@@ -31,6 +31,10 @@ const connectionSchema = new mongoose.Schema(
       enum: ['top', 'right', 'bottom', 'left'],
       required: true,
     },
+    fromItemId: {
+      type: String,
+      default: undefined,
+    },
     toCardId: {
       type: String,
       required: true,
@@ -39,6 +43,10 @@ const connectionSchema = new mongoose.Schema(
       type: String,
       enum: ['top', 'right', 'bottom', 'left'],
       required: true,
+    },
+    toItemId: {
+      type: String,
+      default: undefined,
     },
     label: {
       type: String,

@@ -55,6 +55,19 @@ const mapCard = (c) => ({
   checklistData: c.checklistData,
 });
 
+// Lightweight version check for 1s polling (avoids downloading full board when unchanged)
+router.get('/:workspaceId/version', async (req, res) => {
+  try {
+    const { workspaceId } = req.params;
+    const scope = await resolveScope(workspaceId, req.user);
+    if (!scope) return res.status(403).json({ error: 'Sem acesso a este quadro' });
+    res.json({ version: scope.ws?.syncVersion ?? 0 });
+  } catch (err) {
+    console.error('Erro ao consultar versão do quadro:', err);
+    res.status(500).json({ error: 'Erro ao consultar versão' });
+  }
+});
+
 // Get all board data for a workspace
 router.get('/:workspaceId', async (req, res) => {
   try {
@@ -69,13 +82,16 @@ router.get('/:workspaceId', async (req, res) => {
     ]);
 
     res.json({
+      version: scope.ws?.syncVersion ?? 0,
       cards: cards.map(mapCard),
       connections: connections.map((conn) => ({
         id: conn.connId,
         fromCardId: conn.fromCardId,
         fromPort: conn.fromPort,
+        ...(conn.fromItemId ? { fromItemId: conn.fromItemId } : {}),
         toCardId: conn.toCardId,
         toPort: conn.toPort,
+        ...(conn.toItemId ? { toItemId: conn.toItemId } : {}),
         rootBoardId: conn.workspaceId,
         parentBoardId: conn.parentBoardId,
         label: conn.label,
@@ -176,8 +192,10 @@ router.post('/:workspaceId/sync', async (req, res) => {
           $set: {
             fromCardId: conn.fromCardId,
             fromPort: conn.fromPort,
+            fromItemId: conn.fromItemId || undefined,
             toCardId: conn.toCardId,
             toPort: conn.toPort,
+            toItemId: conn.toItemId || undefined,
             parentBoardId: conn.parentBoardId || 'root',
             label: conn.label || '',
             style: conn.style || 'solid',
@@ -211,7 +229,17 @@ router.post('/:workspaceId/sync', async (req, res) => {
     }));
     if (zoneOps.length > 0) await Zone.bulkWrite(zoneOps);
 
-    res.json({ success: true, timestamp: Date.now() });
+    let version = scope.ws?.syncVersion ?? 0;
+    if (scope.ws) {
+      const updatedWs = await Workspace.findByIdAndUpdate(
+        scope.ws._id,
+        { $inc: { syncVersion: 1 } },
+        { new: true, select: 'syncVersion' }
+      );
+      version = updatedWs?.syncVersion ?? version + 1;
+    }
+
+    res.json({ success: true, version, timestamp: Date.now() });
   } catch (err) {
     console.error('Erro na sincronização em nuvem do quadro:', err);
     res.status(500).json({ error: 'Erro ao salvar quadro na nuvem' });
