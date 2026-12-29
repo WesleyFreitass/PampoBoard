@@ -13,7 +13,8 @@ router.get('/:shareId', async (req, res) => {
     const { shareId } = req.params;
 
     // Check by shareToken or workspace _id (if isPublic is true)
-    let ws = await Workspace.findOne({ shareToken: shareId });
+    // Only serve boards whose owner has public sharing enabled
+    let ws = await Workspace.findOne({ shareToken: shareId, isPublic: true });
     if (!ws && shareId.match(/^[0-9a-fA-F]{24}$/)) {
       ws = await Workspace.findOne({ _id: shareId, isPublic: true });
     }
