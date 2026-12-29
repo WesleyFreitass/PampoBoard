@@ -25,7 +25,7 @@ const cardSchema = new mongoose.Schema(
     },
     type: {
       type: String,
-      enum: ['note', 'live', 'media', 'link', 'table', 'column', 'board'],
+      enum: ['note', 'sticky', 'text', 'checklist', 'live', 'media', 'link', 'table', 'column', 'board'],
       required: true,
     },
     title: {
@@ -90,6 +90,18 @@ const cardSchema = new mongoose.Schema(
       default: null,
     },
     boardData: {
+      type: mongoose.Schema.Types.Mixed,
+      default: null,
+    },
+    stickyData: {
+      type: mongoose.Schema.Types.Mixed,
+      default: null,
+    },
+    textData: {
+      type: mongoose.Schema.Types.Mixed,
+      default: null,
+    },
+    checklistData: {
       type: mongoose.Schema.Types.Mixed,
       default: null,
     },

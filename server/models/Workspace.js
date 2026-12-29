@@ -38,6 +38,19 @@ const workspaceSchema = new mongoose.Schema(
       unique: true,
       sparse: true,
     },
+    // Collaborators who can edit this board together with the owner
+    members: [
+      {
+        type: mongoose.Schema.Types.ObjectId,
+        ref: 'User',
+      },
+    ],
+    // Invite link token (edit permission). Absent when invites are disabled.
+    inviteToken: {
+      type: String,
+      unique: true,
+      sparse: true,
+    },
   },
   {
     timestamps: true,

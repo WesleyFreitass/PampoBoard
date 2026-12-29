@@ -39,6 +39,21 @@ export interface AuthResponse {
   defaultWorkspaceId?: string;
 }
 
+export interface WorkspaceMember {
+  id: string;
+  name: string;
+  avatar: string;
+  email: string;
+  role: 'owner' | 'editor';
+}
+
+export interface BoardSyncPayload {
+  cards: any[];
+  connections: any[];
+  zones: any[];
+  deleted?: { cards: string[]; connections: string[]; zones: string[] };
+}
+
 export const api = {
   auth: {
     async register(name: string, email: string, password: string): Promise<AuthResponse> {
@@ -137,6 +152,31 @@ export const api = {
         method: 'DELETE',
       });
     },
+
+    // Collaboration
+    async join(token: string) {
+      return request<any>('/workspaces/join', {
+        method: 'POST',
+        body: JSON.stringify({ token }),
+      });
+    },
+
+    async createInvite(id: string) {
+      return request<{ inviteToken: string }>(`/workspaces/${id}/invite`, { method: 'POST' });
+    },
+
+    async revokeInvite(id: string) {
+      return request<{ success: boolean }>(`/workspaces/${id}/invite`, { method: 'DELETE' });
+    },
+
+    async members(id: string) {
+      return request<{ members: WorkspaceMember[] }>(`/workspaces/${id}/members`);
+    },
+
+    // memberId = 'me' to leave a board
+    async removeMember(id: string, memberId: string) {
+      return request<{ success: boolean }>(`/workspaces/${id}/members/${memberId}`, { method: 'DELETE' });
+    },
   },
 
   boards: {
@@ -144,7 +184,7 @@ export const api = {
       return request<{ cards: any[]; connections: any[]; zones: any[] }>(`/boards/${workspaceId}`);
     },
 
-    async sync(workspaceId: string, data: { cards: any[]; connections: any[]; zones: any[] }) {
+    async sync(workspaceId: string, data: BoardSyncPayload) {
       return request<{ success: boolean; timestamp: number }>(`/boards/${workspaceId}/sync`, {
         method: 'POST',
         body: JSON.stringify(data),

@@ -19,6 +19,70 @@ import { api, AuthUser } from '../services/api';
 
 const STORAGE_KEY = 'pampo_board_mvp_v2';
 
+interface SyncBaseline {
+  initialized: boolean;
+  cards: Map<string, string>;
+  connections: Map<string, string>;
+  zones: Map<string, string>;
+}
+
+/**
+ * Merge server items of one workspace into the local list.
+ * - local item unchanged since last sync  -> take the server version
+ * - local item edited (dirty)              -> keep local, it will be pushed
+ * - server-only item                       -> add (unless we deleted it locally and haven't pushed yet)
+ * - clean local item gone from the server  -> removed by a collaborator, drop it
+ * Updates `known` (the sync baseline) and returns the new list, or null when nothing changed.
+ */
+function mergeWorkspaceItems<T extends { id: string; rootBoardId?: string }>(
+  local: T[],
+  remote: T[],
+  wsId: string,
+  known: Map<string, string>
+): T[] | null {
+  const belongs = (i: T) => !i.rootBoardId || i.rootBoardId === wsId;
+  const others = local.filter((i) => !belongs(i));
+  const mine = local.filter(belongs);
+  const remoteMap = new Map(remote.map((r) => [r.id, r]));
+  const merged: T[] = [];
+  const seen = new Set<string>();
+
+  for (const item of mine) {
+    const json = JSON.stringify(item);
+    const baseJson = known.get(item.id);
+    const dirty = baseJson !== json;
+    const r = remoteMap.get(item.id);
+    if (r) {
+      seen.add(item.id);
+      if (dirty) {
+        merged.push(item);
+      } else {
+        const rJson = JSON.stringify(r);
+        if (rJson !== json) {
+          merged.push(r);
+          known.set(item.id, rJson);
+        } else {
+          merged.push(item);
+        }
+      }
+    } else if (baseJson === undefined || dirty) {
+      merged.push(item); // created locally (or edited after a remote delete): keep and push
+    } else {
+      known.delete(item.id); // deleted by a collaborator
+    }
+  }
+
+  for (const r of remote) {
+    if (seen.has(r.id)) continue;
+    if (known.has(r.id)) continue; // we deleted it locally; the delete is pending
+    merged.push(r);
+    known.set(r.id, JSON.stringify(r));
+  }
+
+  const unchanged = merged.length === mine.length && merged.every((m, idx) => m === mine[idx]);
+  return unchanged ? null : [...others, ...merged];
+}
+
 export function useBoardStore() {
   const [user, setUser] = useState<AuthUser | null>(() => api.auth.getCurrentUser());
   const [isCloudSyncing, setIsCloudSyncing] = useState<boolean>(false);
@@ -153,28 +217,134 @@ export function useBoardStore() {
     }
   }, [cards, connections, zones, workspaces, activeWorkspaceId]);
 
-  // Cloud Synchronization Debounce Effect
+  // ---------------------------------------------------------------------------
+  // Cloud synchronization (delta push + periodic pull so several people can edit)
+  //
+  // `baselineRef` remembers, per workspace, the JSON of every item as the server last
+  // knew it. Anything that differs from its baseline is "dirty" (a local edit not pushed
+  // yet): it is pushed as a delta and is never overwritten by incoming remote data.
+  // Everything else is replaced by the latest server version, which is how edits from
+  // collaborators show up here.
+  // ---------------------------------------------------------------------------
   const syncTimeoutRef = useRef<any>(null);
+  const baselineRef = useRef<Record<string, SyncBaseline>>({});
+  const [syncTick, setSyncTick] = useState(0);
 
+  const cardsRef = useRef(cards);
+  const connectionsRef = useRef(connections);
+  const zonesRef = useRef(zones);
+  cardsRef.current = cards;
+  connectionsRef.current = connections;
+  zonesRef.current = zones;
+
+  const getBaseline = (wsId: string): SyncBaseline => {
+    if (!baselineRef.current[wsId]) {
+      baselineRef.current[wsId] = {
+        initialized: false,
+        cards: new Map(),
+        connections: new Map(),
+        zones: new Map(),
+      };
+    }
+    return baselineRef.current[wsId];
+  };
+
+  // Treat `remote` as the exact server state (used right after a full load)
+  const resetBaseline = (wsId: string, remote: { cards?: any[]; connections?: any[]; zones?: any[] }) => {
+    const b = getBaseline(wsId);
+    b.initialized = true;
+    b.cards = new Map((remote.cards || []).map((i: any) => [i.id, JSON.stringify(i)]));
+    b.connections = new Map((remote.connections || []).map((i: any) => [i.id, JSON.stringify(i)]));
+    b.zones = new Map((remote.zones || []).map((i: any) => [i.id, JSON.stringify(i)]));
+  };
+
+  // Merge a fresh server snapshot into the local state without losing unsynced local edits
+  const applyRemote = useCallback((wsId: string, remote: { cards?: any[]; connections?: any[]; zones?: any[] }) => {
+    const b = getBaseline(wsId);
+    b.initialized = true;
+    const c = mergeWorkspaceItems(cardsRef.current, remote.cards || [], wsId, b.cards);
+    const n = mergeWorkspaceItems(connectionsRef.current, remote.connections || [], wsId, b.connections);
+    const z = mergeWorkspaceItems(zonesRef.current, remote.zones || [], wsId, b.zones);
+    if (c) setCards(c);
+    if (n) setConnections(n);
+    if (z) setZones(z);
+    setSyncTick((t) => t + 1); // lets the push effect flush local-only items
+  }, []);
+
+  const activeWorkspace = workspaces.find((w) => w.id === activeWorkspaceId);
+  const isActiveShared = !!activeWorkspace && (!!activeWorkspace.isShared || activeWorkspace.isOwner === false);
+
+  // Initial pull for the active board + periodic refresh while it is shared
+  useEffect(() => {
+    if (!user || !activeWorkspaceId || !api.auth.hasToken()) return;
+    let cancelled = false;
+
+    const pull = async () => {
+      try {
+        const remote = await api.boards.get(activeWorkspaceId);
+        if (!cancelled && remote) applyRemote(activeWorkspaceId, remote);
+      } catch {
+        /* offline or no access: keep working locally */
+      }
+    };
+
+    if (!getBaseline(activeWorkspaceId).initialized) pull();
+
+    if (!isActiveShared) return () => { cancelled = true; };
+    const interval = setInterval(() => {
+      if (!document.hidden) pull();
+    }, 5000);
+    return () => {
+      cancelled = true;
+      clearInterval(interval);
+    };
+  }, [user, activeWorkspaceId, isActiveShared, applyRemote]);
+
+  // Debounced push of local changes (only what changed)
   useEffect(() => {
     if (!user || !activeWorkspaceId) return;
+    const wsId = activeWorkspaceId;
+    const base = getBaseline(wsId);
+    if (!base.initialized) return; // wait for the first pull so we never overwrite newer remote data
 
-    if (syncTimeoutRef.current) {
-      clearTimeout(syncTimeoutRef.current);
-    }
+    if (syncTimeoutRef.current) clearTimeout(syncTimeoutRef.current);
 
     syncTimeoutRef.current = setTimeout(async () => {
+      const belongs = (i: { rootBoardId?: string }) => !i.rootBoardId || i.rootBoardId === wsId;
+      const diff = <T extends { id: string; rootBoardId?: string }>(items: T[], known: Map<string, string>) => {
+        const changed: { item: T; json: string }[] = [];
+        const present = new Set<string>();
+        for (const item of items) {
+          if (!belongs(item)) continue;
+          present.add(item.id);
+          const json = JSON.stringify(item);
+          if (known.get(item.id) !== json) changed.push({ item, json });
+        }
+        const removed = [...known.keys()].filter((id) => !present.has(id));
+        return { changed, removed };
+      };
+
+      const dc = diff(cards, base.cards);
+      const dn = diff(connections, base.connections);
+      const dz = diff(zones, base.zones);
+      const nothing =
+        !dc.changed.length && !dc.removed.length && !dn.changed.length && !dn.removed.length && !dz.changed.length && !dz.removed.length;
+      if (nothing) return;
+
       try {
         setIsCloudSyncing(true);
-        const currentWsCards = cards.filter((c) => !c.rootBoardId || c.rootBoardId === activeWorkspaceId);
-        const currentWsConns = connections.filter((c) => !c.rootBoardId || c.rootBoardId === activeWorkspaceId);
-        const currentWsZones = zones.filter((z) => !z.rootBoardId || z.rootBoardId === activeWorkspaceId);
-
-        await api.boards.sync(activeWorkspaceId, {
-          cards: currentWsCards,
-          connections: currentWsConns,
-          zones: currentWsZones,
+        await api.boards.sync(wsId, {
+          cards: dc.changed.map((x) => x.item),
+          connections: dn.changed.map((x) => x.item),
+          zones: dz.changed.map((x) => x.item),
+          deleted: { cards: dc.removed, connections: dn.removed, zones: dz.removed },
         });
+        dc.changed.forEach((x) => base.cards.set(x.item.id, x.json));
+        dn.changed.forEach((x) => base.connections.set(x.item.id, x.json));
+        dz.changed.forEach((x) => base.zones.set(x.item.id, x.json));
+        dc.removed.forEach((id) => base.cards.delete(id));
+        dn.removed.forEach((id) => base.connections.delete(id));
+        dz.removed.forEach((id) => base.zones.delete(id));
         setLastCloudSyncedAt(Date.now());
       } catch (err) {
         console.warn('Sincronização em nuvem offline fallback:', err);
@@ -186,7 +356,7 @@ export function useBoardStore() {
     return () => {
       if (syncTimeoutRef.current) clearTimeout(syncTimeoutRef.current);
     };
-  }, [cards, connections, zones, user, activeWorkspaceId]);
+  }, [cards, connections, zones, user, activeWorkspaceId, syncTick]);
 
   // Auth actions
   const login = useCallback(async (loggedInUser: AuthUser, defaultWsId?: string) => {
@@ -204,6 +374,7 @@ export function useBoardStore() {
           setCards(remoteData.cards);
           setConnections(remoteData.connections || []);
           setZones(remoteData.zones || []);
+          resetBaseline(targetWsId, remoteData);
         }
       }
     } catch (err) {
@@ -259,6 +430,7 @@ export function useBoardStore() {
             ...prev.filter((z) => z.rootBoardId !== workspaceId),
             ...(remoteData.zones || []),
           ]);
+          resetBaseline(workspaceId, remoteData);
         }
       } catch (err) {
         console.warn('Erro ao buscar dados remotos do quadro:', err);
@@ -295,8 +467,15 @@ export function useBoardStore() {
   const deleteWorkspace = useCallback(async (workspaceId: string) => {
     if (workspaces.length <= 1) return;
     if (user) {
-      api.workspaces.delete(workspaceId).catch((e) => console.warn('Erro ao deletar workspace:', e));
+      const target = workspaces.find((w) => w.id === workspaceId);
+      // Collaborators leave the board instead of deleting it for everyone
+      const request =
+        target && target.isOwner === false
+          ? api.workspaces.removeMember(workspaceId, 'me')
+          : api.workspaces.delete(workspaceId);
+      request.catch((e) => console.warn('Erro ao remover workspace:', e));
     }
+    delete baselineRef.current[workspaceId];
     setWorkspaces((prev) => prev.filter((w) => w.id !== workspaceId));
     setCards((prev) => prev.filter((c) => c.rootBoardId !== workspaceId));
     setConnections((prev) => prev.filter((c) => c.rootBoardId !== workspaceId));
@@ -312,6 +491,35 @@ export function useBoardStore() {
     }
     sound.playDelete();
   }, [workspaces, activeWorkspaceId, user]);
+
+  // Re-read the board list from the server (membership / invite state may have changed)
+  const refreshWorkspaces = useCallback(async () => {
+    if (!api.auth.hasToken()) return;
+    try {
+      const remote = await api.workspaces.list();
+      if (remote && remote.length > 0) setWorkspaces(remote);
+    } catch (e) {
+      console.warn('Erro ao atualizar lista de quadros:', e);
+    }
+  }, []);
+
+  // Accept an invite link: the shared board becomes one of this account's boards
+  const joinWorkspace = useCallback(async (token: string): Promise<string> => {
+    const joined = await api.workspaces.join(token);
+    const remote = await api.workspaces.list();
+    if (remote && remote.length > 0) setWorkspaces(remote);
+    const remoteData = await api.boards.get(joined.id);
+    setCards((prev) => [...prev.filter((c) => c.rootBoardId !== joined.id), ...(remoteData.cards || [])]);
+    setConnections((prev) => [...prev.filter((c) => c.rootBoardId !== joined.id), ...(remoteData.connections || [])]);
+    setZones((prev) => [...prev.filter((z) => z.rootBoardId !== joined.id), ...(remoteData.zones || [])]);
+    resetBaseline(joined.id, remoteData);
+    setActiveWorkspaceId(joined.id);
+    setActiveBoardId('root');
+    setBoardBreadcrumbs([{ id: 'root', title: joined.title }]);
+    setViewport({ x: 0, y: 0, zoom: 1 });
+    sound.playConnect();
+    return joined.id;
+  }, []);
 
   const toggleWorkspacePublic = useCallback(async (workspaceId: string, isPublic: boolean) => {
     setWorkspaces((prev) =>
@@ -1825,7 +2033,8 @@ export function useBoardStore() {
     logout,
     updateUserProfile,
     toggleWorkspacePublic,
-    // Workspaces
+    refreshWorkspaces,
+    joinWorkspace,
     workspaces,
     activeWorkspaceId,
     switchWorkspace,

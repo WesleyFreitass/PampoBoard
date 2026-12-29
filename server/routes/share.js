@@ -59,6 +59,9 @@ router.get('/:shareId', async (req, res) => {
         tableData: c.tableData,
         columnData: c.columnData,
         boardData: c.boardData,
+        stickyData: c.stickyData,
+        textData: c.textData,
+        checklistData: c.checklistData,
       })),
       connections: connections.map((conn) => ({
         id: conn.connId,

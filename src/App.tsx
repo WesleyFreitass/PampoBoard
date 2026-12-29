@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { useBoardStore } from './stores/useBoardStore';
 import { InfiniteCanvas } from './components/canvas/InfiniteCanvas';
 import { FloatingDock } from './components/navigation/FloatingDock';
@@ -39,6 +39,36 @@ export function App() {
   const [selectedSubBoardCard, setSelectedSubBoardCard] = useState<BoardCard | null>(null);
   const [publicView, setPublicView] = useState<'landing' | 'auth'>('landing');
   const [authInitialTab, setAuthInitialTab] = useState<'login' | 'register'>('login');
+  const [inviteMsg, setInviteMsg] = useState<{ ok: boolean; text: string } | null>(null);
+  const joiningInviteRef = useRef(false);
+
+  // Invite link (/invite/:token): remember it, then ask the visitor to sign in
+  useEffect(() => {
+    const m = window.location.pathname.match(/^\/invite\/([^/]+)\/?$/);
+    if (m) {
+      localStorage.setItem('pampo_pending_invite', decodeURIComponent(m[1]));
+      window.history.replaceState({}, document.title, '/');
+      setAuthInitialTab('login');
+      setPublicView('auth');
+    }
+  }, []);
+
+  // Once signed in with a real account, accept the pending invite so the board appears in this account
+  useEffect(() => {
+    const token = localStorage.getItem('pampo_pending_invite');
+    const hasRealSession = !!localStorage.getItem('pampo_auth_token');
+    if (!token || !store.isAuthenticated || !hasRealSession || store.isCloudSyncing || joiningInviteRef.current) return;
+    joiningInviteRef.current = true;
+    store
+      .joinWorkspace(token)
+      .then(() => setInviteMsg({ ok: true, text: 'Você entrou no quadro compartilhado. Agora vocês editam juntos!' }))
+      .catch((e: any) => setInviteMsg({ ok: false, text: e?.message || 'Não foi possível aceitar o convite' }))
+      .finally(() => {
+        localStorage.removeItem('pampo_pending_invite');
+        joiningInviteRef.current = false;
+        setTimeout(() => setInviteMsg(null), 6000);
+      });
+  }, [store.isAuthenticated, store.isCloudSyncing, store.joinWorkspace]);
 
   // Check for URL query params (auth intent or OAuth callback)
   useEffect(() => {
@@ -287,9 +317,28 @@ export function App() {
         workspaceTitle={currentWorkspace?.title || 'Quadro Pampo'}
         isPublic={currentWorkspace?.isPublic}
         shareToken={currentWorkspace?.shareToken}
-        onTogglePublic={(isPub) => store.toggleWorkspacePublic(store.activeWorkspaceId, isPub)}
+        inviteToken={currentWorkspace?.inviteToken}
+        isOwner={currentWorkspace?.isOwner !== false}
+        canCollaborate={!!store.user && !!localStorage.getItem('pampo_auth_token')}
+        currentUserId={store.user?.id}
+        onTogglePublic={
+          currentWorkspace?.isOwner === false
+            ? undefined
+            : (isPub) => store.toggleWorkspacePublic(store.activeWorkspaceId, isPub)
+        }
+        onCollaborationChanged={store.refreshWorkspaces}
         theme={store.theme}
       />
+
+      {inviteMsg && (
+        <div
+          className={`fixed top-4 left-1/2 -translate-x-1/2 z-[60] px-4 py-2.5 rounded-xl text-sm font-medium shadow-2xl border ${
+            inviteMsg.ok ? 'bg-emerald-600/90 border-emerald-400/40 text-white' : 'bg-rose-600/90 border-rose-400/40 text-white'
+          }`}
+        >
+          {inviteMsg.text}
+        </div>
+      )}
 
       {store.user && (
         <ProfileModal

@@ -236,6 +236,11 @@ export interface BoardWorkspace {
   isDefault?: boolean;
   isPublic?: boolean;
   shareToken?: string;
+  // Collaboration (set by the server for cloud boards)
+  isOwner?: boolean;
+  isShared?: boolean;
+  inviteToken?: string;
+  memberCount?: number;
   updatedAt: number;
 }
 
