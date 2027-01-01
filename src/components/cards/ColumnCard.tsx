@@ -228,7 +228,7 @@ export const ColumnCard: React.FC<ColumnCardProps> = ({
 
   return (
     <div
-      className={`space-y-3 transition-all ${
+      className={`flex-1 flex flex-col space-y-3 min-h-0 transition-all ${
         isDropTarget
           ? 'ring-2 ring-purple-400 bg-purple-950/20 rounded-xl p-1'
           : ''
@@ -254,7 +254,7 @@ export const ColumnCard: React.FC<ColumnCardProps> = ({
       )}
 
       {/* Stack of Cards Inside the Column */}
-      <div className="space-y-2.5 max-h-[480px] overflow-y-auto px-2 -mx-2 py-1">
+      <div className="space-y-2.5 flex-1 overflow-y-auto px-2 -mx-2 py-1">
         {columnData.items.length === 0 && !isDropTarget && (
           <div className="p-4 rounded-xl border border-dashed border-white/10 text-center text-xs text-neutral-400 space-y-1">
             <p className="font-medium text-neutral-300">Coluna vazia</p>

@@ -83,14 +83,14 @@ export const MediaCard: React.FC<MediaCardProps> = ({ card, onUpdate, onExpand }
   };
 
   return (
-    <div className="space-y-2.5">
+    <div className="flex-1 flex flex-col space-y-2.5 min-h-0">
       {/* Image Display Area */}
       {mediaData.imageUrl ? (
-        <div className="relative group/img rounded-xl overflow-hidden border border-neutral-800 bg-black/60 shadow-inner">
+        <div className="relative flex-1 min-h-[140px] flex items-center justify-center group/img rounded-xl overflow-hidden border border-neutral-800 bg-black/60 shadow-inner">
           <img
             src={mediaData.imageUrl}
             alt={mediaData.caption || card.title || 'Imagem'}
-            className="w-full max-h-80 object-cover rounded-xl transition-transform duration-300 group-hover/img:scale-[1.01]"
+            className="w-full h-full object-contain rounded-xl transition-transform duration-300 group-hover/img:scale-[1.01]"
           />
 
           {/* Quick Action Overlay (Visible on Hover) */}

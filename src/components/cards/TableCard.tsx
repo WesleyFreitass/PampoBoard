@@ -126,9 +126,9 @@ export const TableCard: React.FC<TableCardProps> = ({ card, onUpdate }) => {
   }, {} as Record<string, number>);
 
   return (
-    <div className="space-y-2.5 overflow-hidden">
+    <div className="flex-1 flex flex-col space-y-2.5 overflow-hidden min-h-0">
       {/* Table Container */}
-      <div className="overflow-x-auto max-h-64 border border-neutral-800 rounded-lg bg-neutral-950/70 select-text">
+      <div className="flex-1 overflow-auto border border-neutral-800 rounded-lg bg-neutral-950/70 select-text">
         <table className="w-full text-left text-xs border-collapse">
           {/* Table Header */}
           <thead>

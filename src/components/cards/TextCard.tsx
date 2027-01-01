@@ -1,6 +1,7 @@
 import React, { useRef, useEffect } from 'react';
 import { BoardCard, TextCardData } from '../../types/board';
-import { GripVertical } from 'lucide-react';
+import { GripVertical, Minus, Plus } from 'lucide-react';
+import { sound } from '../../utils/sound';
 
 interface TextCardProps {
   card: BoardCard;
@@ -9,11 +10,14 @@ interface TextCardProps {
   isSelected?: boolean;
 }
 
-const FONT_STYLES: Record<'h1' | 'h2' | 'h3' | 'body', { label: string; className: string }> = {
-  h1: { label: 'H1', className: 'text-3xl font-extrabold tracking-tight leading-tight' },
-  h2: { label: 'H2', className: 'text-xl font-bold tracking-tight leading-snug' },
-  h3: { label: 'H3', className: 'text-base font-semibold leading-normal' },
-  body: { label: 'P', className: 'text-sm font-normal leading-relaxed text-neutral-300' },
+const FONT_STYLES: Record<
+  'h1' | 'h2' | 'h3' | 'body',
+  { label: string; className: string; defaultPx: number }
+> = {
+  h1: { label: 'H1', className: 'text-3xl font-extrabold tracking-tight leading-tight', defaultPx: 30 },
+  h2: { label: 'H2', className: 'text-xl font-bold tracking-tight leading-snug', defaultPx: 20 },
+  h3: { label: 'H3', className: 'text-base font-semibold leading-normal', defaultPx: 16 },
+  body: { label: 'P', className: 'text-sm font-normal leading-relaxed text-neutral-300', defaultPx: 14 },
 };
 
 const TEXT_COLORS = [
@@ -39,24 +43,33 @@ export const TextCard: React.FC<TextCardProps> = ({
   };
 
   const textareaRef = useRef<HTMLTextAreaElement>(null);
+  const currentStyle = FONT_STYLES[textData.fontSize] || FONT_STYLES.h1;
+  const activePx = textData.customFontSize ?? currentStyle.defaultPx;
 
-  // Auto-resize textarea height to fit content
+  // Auto-resize textarea height to fit content when text, size, or card width changes
   const adjustHeight = () => {
     if (textareaRef.current) {
       textareaRef.current.style.height = 'auto';
       const scrollHeight = textareaRef.current.scrollHeight;
-      textareaRef.current.style.height = `${Math.max(48, scrollHeight)}px`;
-      if (Math.abs(card.height - scrollHeight) > 10) {
-        onUpdate({ height: Math.max(60, scrollHeight + 30) });
+      textareaRef.current.style.height = `${Math.max(40, scrollHeight)}px`;
+      if (scrollHeight + 16 > card.height) {
+        onUpdate({ height: Math.max(48, scrollHeight + 16) });
       }
     }
   };
 
   useEffect(() => {
     adjustHeight();
-  }, [textData.text, textData.fontSize]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [textData.text, textData.fontSize, textData.customFontSize, card.width]);
 
-  const currentStyle = FONT_STYLES[textData.fontSize] || FONT_STYLES.h1;
+  const handleStepFontSize = (delta: number) => {
+    sound.playClick();
+    const nextPx = Math.min(120, Math.max(12, activePx + delta));
+    onUpdate({
+      textData: { ...textData, customFontSize: nextPx },
+    });
+  };
 
   const handlePointerDownWrapper = (e: React.PointerEvent) => {
     const target = e.target as HTMLElement;
@@ -68,13 +81,13 @@ export const TextCard: React.FC<TextCardProps> = ({
   return (
     <div
       onPointerDown={handlePointerDownWrapper}
-      className="relative group/text w-full select-none cursor-grab active:cursor-grabbing p-1"
+      className="relative group/text w-full h-full select-none cursor-grab active:cursor-grabbing p-1"
     >
-      {/* Floating Font Size & Color Bar on Hover / Selection */}
+      {/* Floating Font Size & Color Bar on Selection */}
       {isSelected && (
         <div
           onPointerDown={(e) => e.stopPropagation()}
-          className="absolute -top-10 left-0 z-40 flex items-center gap-1.5 px-2 py-1 rounded-xl bg-neutral-900/95 backdrop-blur-md border border-neutral-700/80 shadow-xl text-xs animate-in fade-in duration-100"
+          className="absolute -top-11 left-0 z-40 flex items-center gap-1.5 px-2 py-1 rounded-xl bg-neutral-900/95 backdrop-blur-md border border-neutral-700/80 shadow-xl text-xs animate-in fade-in duration-100 whitespace-nowrap"
         >
           {/* Font Sizes: H1, H2, H3, P */}
           <div className="flex items-center gap-0.5 bg-black/40 p-0.5 rounded-lg border border-white/5">
@@ -82,13 +95,14 @@ export const TextCard: React.FC<TextCardProps> = ({
               <button
                 key={size}
                 type="button"
-                onClick={() =>
+                onClick={() => {
+                  sound.playClick();
                   onUpdate({
-                    textData: { ...textData, fontSize: size },
-                  })
-                }
+                    textData: { ...textData, fontSize: size, customFontSize: undefined },
+                  });
+                }}
                 className={`px-1.5 py-0.5 rounded text-[10px] font-bold transition-all ${
-                  textData.fontSize === size
+                  textData.fontSize === size && !textData.customFontSize
                     ? 'bg-indigo-600 text-white shadow'
                     : 'text-neutral-400 hover:text-white'
                 }`}
@@ -96,6 +110,29 @@ export const TextCard: React.FC<TextCardProps> = ({
                 {FONT_STYLES[size].label}
               </button>
             ))}
+          </div>
+
+          {/* Fine-grained Font Size (- / px / +) */}
+          <div className="flex items-center gap-0.5 bg-black/40 p-0.5 rounded-lg border border-white/5">
+            <button
+              type="button"
+              title="Diminuir tamanho da fonte"
+              onClick={() => handleStepFontSize(-4)}
+              className="p-0.5 rounded text-neutral-400 hover:text-white hover:bg-white/10 transition-colors"
+            >
+              <Minus className="w-3 h-3" />
+            </button>
+            <span className="px-1 text-[10px] font-mono text-neutral-200 min-w-[28px] text-center">
+              {activePx}px
+            </span>
+            <button
+              type="button"
+              title="Aumentar tamanho da fonte"
+              onClick={() => handleStepFontSize(4)}
+              className="p-0.5 rounded text-neutral-400 hover:text-white hover:bg-white/10 transition-colors"
+            >
+              <Plus className="w-3 h-3" />
+            </button>
           </div>
 
           <div className="w-px h-3 bg-neutral-700" />
@@ -122,7 +159,7 @@ export const TextCard: React.FC<TextCardProps> = ({
       )}
 
       {/* Main Text Content Area with subtle side drag handle */}
-      <div className="flex items-start gap-1">
+      <div className="flex items-start gap-1 w-full">
         <div
           onPointerDown={onDragStart}
           title="Arraste para mover o texto"
@@ -144,9 +181,14 @@ export const TextCard: React.FC<TextCardProps> = ({
           }}
           onPointerDown={(e) => e.stopPropagation()}
           placeholder="Digite seu título ou texto..."
-          style={{ color: textData.color || '#f8fafc' }}
+          style={{
+            color: textData.color || '#f8fafc',
+            ...(textData.customFontSize
+              ? { fontSize: `${textData.customFontSize}px`, lineHeight: 1.2 }
+              : {}),
+          }}
           rows={1}
-          className={`flex-1 bg-transparent border-none focus:outline-none resize-none p-0.5 rounded hover:bg-white/[0.04] focus:bg-white/[0.06] transition-colors placeholder:text-neutral-600 cursor-text select-text ${currentStyle.className}`}
+          className={`flex-1 w-full bg-transparent border-none focus:outline-none resize-none p-0.5 rounded hover:bg-white/[0.04] focus:bg-white/[0.06] transition-colors placeholder:text-neutral-600 cursor-text select-text ${currentStyle.className}`}
         />
       </div>
     </div>

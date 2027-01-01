@@ -424,7 +424,7 @@ export const NoteCard: React.FC<NoteCardProps> = ({ card, onUpdate }) => {
   };
 
   return (
-    <div className="space-y-2 text-neutral-300">
+    <div className="flex-1 flex flex-col space-y-2 text-neutral-300 min-h-0">
       {/* Top Controls: Mode Switcher (Texto vs Código) + Toolbars */}
       <div className="flex items-center justify-between pb-1.5 border-b border-white/5 text-[11px] gap-2 flex-wrap">
         {/* Toggle Mode: [ Texto | Código ] */}
@@ -531,7 +531,7 @@ export const NoteCard: React.FC<NoteCardProps> = ({ card, onUpdate }) => {
 
       {/* Editor vs Formatted View */}
       {isEditing ? (
-        <div className="relative">
+        <div className="relative flex-1 flex flex-col min-h-0">
           <textarea
             ref={textareaRef}
             value={body}
@@ -556,7 +556,7 @@ export const NoteCard: React.FC<NoteCardProps> = ({ card, onUpdate }) => {
                 ? '// Cole ou digite seu código aqui...\n// Ajuste automático de sintaxe e indentação'
                 : 'Escreva sua nota aqui... Use ~código~ para código rápido'
             }
-            className={`w-full text-xs leading-relaxed placeholder-neutral-500 resize-y border focus:outline-none rounded-lg p-2 min-h-[90px] transition-all ${
+            className={`w-full flex-1 text-xs leading-relaxed placeholder-neutral-500 resize-y border focus:outline-none rounded-lg p-2 min-h-[90px] transition-all ${
               isCodeMode
                 ? 'bg-[#0a0d14] font-mono text-emerald-300 border-emerald-500/20 focus:border-emerald-500/50 shadow-inner'
                 : 'bg-transparent text-neutral-200 border-transparent'
@@ -567,7 +567,7 @@ export const NoteCard: React.FC<NoteCardProps> = ({ card, onUpdate }) => {
         <div
           onClick={() => setIsEditing(true)}
           title="Clique para editar"
-          className="min-h-[72px] cursor-text rounded transition-colors"
+          className="flex-1 min-h-[72px] cursor-text rounded transition-colors overflow-y-auto"
         >
           {body.trim() ? (
             isCodeMode ? (

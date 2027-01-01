@@ -62,7 +62,7 @@ export const ChecklistCard: React.FC<ChecklistCardProps> = ({ card, onUpdate }) 
   };
 
   return (
-    <div className="space-y-2.5 text-neutral-300 select-none">
+    <div className="flex-1 flex flex-col space-y-2.5 text-neutral-300 select-none min-h-0">
       {/* Progress header metric */}
       {totalCount > 0 && (
         <div className="flex items-center justify-between text-[11px] font-mono text-neutral-400 pb-1 border-b border-white/5">
@@ -77,7 +77,7 @@ export const ChecklistCard: React.FC<ChecklistCardProps> = ({ card, onUpdate }) 
       )}
 
       {/* Checklist items list */}
-      <div className="space-y-1 max-h-72 overflow-y-auto pr-1">
+      <div className="space-y-1 flex-1 overflow-y-auto pr-1">
         {items.length === 0 && (
           <p className="text-xs text-neutral-500 py-1 italic">
             Nenhuma tarefa adicionada ainda.

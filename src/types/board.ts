@@ -131,13 +131,33 @@ export interface ChecklistCardData {
 export interface TextCardData {
   text: string;
   fontSize: 'h1' | 'h2' | 'h3' | 'body';
+  customFontSize?: number;
   color?: string;
 }
 
+export type StickyColor =
+  | 'yellow'
+  | 'pink'
+  | 'mint'
+  | 'blue'
+  | 'lavender'
+  | 'peach'
+  | 'coral'
+  | 'lime'
+  | 'aqua'
+  | 'lilac'
+  | 'gold'
+  | 'tangerine'
+  | 'rose'
+  | 'indigo'
+  | 'white'
+  | 'charcoal'
+  | (string & {});
+
 export interface StickyCardData {
   text: string;
-  color: 'yellow' | 'pink' | 'mint' | 'blue' | 'lavender' | 'peach';
-  fontSize?: 'normal' | 'large';
+  color: StickyColor;
+  fontSize?: 'small' | 'normal' | 'large' | 'xlarge';
 }
 
 export interface DrawingStroke {

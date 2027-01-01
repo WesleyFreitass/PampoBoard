@@ -1,6 +1,7 @@
 import { BoardCard, Connection, Zone, DrawingStroke } from '../types/board';
 import { computeBezierPath, getPortCoordinates } from './bezier';
 import { getStrokeSvgPath } from '../components/canvas/DrawingLayer';
+import { resolveStickyTheme } from './stickyThemes';
 
 interface ExportBoardOptions {
   workspaceTitle: string;
@@ -168,42 +169,43 @@ export async function exportBoardAsPng({
       // Floating Header / Free Text
       const textData = c.textData || { text: c.title, fontSize: 'h1', color: '#f8fafc' };
       ctx.fillStyle = textData.color || '#ffffff';
-      const fontSize =
-        textData.fontSize === 'h1'
-          ? 'bold 24px Inter, sans-serif'
-          : textData.fontSize === 'h2'
-          ? 'bold 18px Inter, sans-serif'
-          : '14px Inter, sans-serif';
-      ctx.font = fontSize;
-      ctx.fillText(textData.text || c.title, cx + 4, cy + 28);
+      const px =
+        textData.customFontSize ??
+        (textData.fontSize === 'h1' ? 28 : textData.fontSize === 'h2' ? 20 : textData.fontSize === 'h3' ? 16 : 14);
+      const weight = textData.fontSize === 'body' ? '400' : 'bold';
+      ctx.font = `${weight} ${px}px Inter, sans-serif`;
+      ctx.fillText(textData.text || c.title, cx + 4, cy + px + 4);
     } else if (c.type === 'sticky') {
       // Post-it Sticky Note
       const stickyData = c.stickyData || { text: c.title, color: 'yellow' };
-      const stickyColors: Record<string, string> = {
-        yellow: '#fef08a',
-        pink: '#fbcfe8',
-        mint: '#bbf7d0',
-        blue: '#bae6fd',
-        lavender: '#e9d5ff',
-        peach: '#fed7aa',
-      };
-      const bg = stickyColors[stickyData.color] || '#fef08a';
+      const theme = resolveStickyTheme(stickyData.color);
 
       ctx.save();
       ctx.shadowColor = 'rgba(0, 0, 0, 0.3)';
       ctx.shadowBlur = 12;
       ctx.shadowOffsetY = 4;
-      ctx.fillStyle = bg;
+      ctx.fillStyle = theme.hex;
       ctx.beginPath();
       ctx.roundRect(cx, cy, c.width, c.height, 12);
       ctx.fill();
       ctx.restore();
 
-      ctx.fillStyle = '#1e1e1e';
-      ctx.font = '500 13px Inter, sans-serif';
+      const stickyPx =
+        stickyData.fontSize === 'xlarge'
+          ? 22
+          : stickyData.fontSize === 'large'
+          ? 17
+          : stickyData.fontSize === 'small'
+          ? 11
+          : 13;
+      const lineHeight = Math.round(stickyPx * 1.45);
+
+      ctx.fillStyle = theme.isDark ? '#f4f4f5' : '#1e1e1e';
+      ctx.font = `500 ${stickyPx}px Inter, sans-serif`;
       const textLines = (stickyData.text || c.title).split('\n');
-      textLines.slice(0, 7).forEach((line, idx) => {
-        ctx.fillText(line, cx + 16, cy + 32 + idx * 20);
+      const maxLines = Math.max(1, Math.floor((c.height - 32) / lineHeight));
+      textLines.slice(0, maxLines).forEach((line, idx) => {
+        ctx.fillText(line, cx + 16, cy + 28 + idx * lineHeight);
       });
     } else if (c.type === 'board') {
       // Sub-Board Squircle Tile

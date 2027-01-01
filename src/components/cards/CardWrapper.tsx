@@ -10,6 +10,7 @@ import { sound } from '../../utils/sound';
 interface CardWrapperProps {
   card: BoardCard;
   isSelected: boolean;
+  zoom?: number;
   onSelect: (e: React.MouseEvent) => void;
   onUpdate: (updates: Partial<BoardCard>) => void;
   onDelete: () => void;
@@ -23,6 +24,22 @@ interface CardWrapperProps {
   onExpand?: () => void;
   children: React.ReactNode;
 }
+
+const RESIZE_LIMITS: Record<
+  BoardCard['type'],
+  { minW: number; minH: number; maxW: number; maxH: number }
+> = {
+  sticky: { minW: 160, minH: 140, maxW: 900, maxH: 900 },
+  text: { minW: 140, minH: 48, maxW: 1200, maxH: 800 },
+  note: { minW: 240, minH: 180, maxW: 1000, maxH: 1200 },
+  checklist: { minW: 240, minH: 160, maxW: 800, maxH: 1000 },
+  media: { minW: 220, minH: 200, maxW: 1200, maxH: 1200 },
+  table: { minW: 280, minH: 180, maxW: 1200, maxH: 1000 },
+  column: { minW: 260, minH: 220, maxW: 800, maxH: 1400 },
+  link: { minW: 240, minH: 180, maxW: 800, maxH: 800 },
+  live: { minW: 200, minH: 140, maxW: 800, maxH: 800 },
+  board: { minW: 140, minH: 140, maxW: 140, maxH: 140 },
+};
 
 const colorStyles: Record<CardColor, { bg: string; border: string; accent: string; badge: string }> = {
   default: {
@@ -86,6 +103,7 @@ const boardPortPositions: { port: PortPosition; className: string }[] = [
 export const CardWrapper: React.FC<CardWrapperProps> = ({
   card,
   isSelected,
+  zoom = 1,
   onSelect,
   onUpdate,
   onDelete,
@@ -100,6 +118,8 @@ export const CardWrapper: React.FC<CardWrapperProps> = ({
 }) => {
   const [showColorPicker, setShowColorPicker] = useState(false);
   const [isHovered, setIsHovered] = useState(false);
+  const [isResizing, setIsResizing] = useState(false);
+  const isResizingRef = useRef(false);
   const wrapperRef = useRef<HTMLDivElement>(null);
   const heightRef = useRef(card.height);
   heightRef.current = card.height;
@@ -108,13 +128,15 @@ export const CardWrapper: React.FC<CardWrapperProps> = ({
   const isText = card.type === 'text';
   const isSticky = card.type === 'sticky';
   const isFrameless = isBoard || isText || isSticky;
+  const canResize = !isBoard;
 
-  // Dynamically synchronize DOM height
+  // Dynamically synchronize DOM height when content grows/shrinks (paused during manual resize)
   useEffect(() => {
     if (!wrapperRef.current || isFrameless) return;
     const el = wrapperRef.current;
 
     const syncHeight = () => {
+      if (isResizingRef.current) return;
       const measured = Math.round(el.offsetHeight);
       if (measured > 0 && Math.abs(measured - heightRef.current) > 2) {
         heightRef.current = measured;
@@ -130,7 +152,67 @@ export const CardWrapper: React.FC<CardWrapperProps> = ({
     observer.observe(el);
 
     return () => observer.disconnect();
-  }, [card.id, onUpdate, isBoard]);
+  }, [card.id, onUpdate, isFrameless]);
+
+  // Zoom-aware resize handler (supports 'e' right edge, 's' bottom edge, 'se' corner)
+  const handleResizePointerDown = (
+    e: React.PointerEvent,
+    direction: 'e' | 's' | 'se'
+  ) => {
+    e.stopPropagation();
+    e.preventDefault();
+    if (!canResize) return;
+
+    const limits = RESIZE_LIMITS[card.type] || RESIZE_LIMITS.note;
+    const startX = e.clientX;
+    const startY = e.clientY;
+    const startW = card.width;
+    const startH = wrapperRef.current
+      ? Math.max(card.height, Math.round(wrapperRef.current.offsetHeight))
+      : card.height;
+    const currentZoom = zoom || 1;
+
+    isResizingRef.current = true;
+    setIsResizing(true);
+
+    const handlePointerMove = (moveEvt: PointerEvent) => {
+      if (!isResizingRef.current) return;
+      const dx = (moveEvt.clientX - startX) / currentZoom;
+      const dy = (moveEvt.clientY - startY) / currentZoom;
+
+      const updates: Partial<BoardCard> = {};
+      if (direction === 'e' || direction === 'se') {
+        updates.width = Math.round(
+          Math.min(limits.maxW, Math.max(limits.minW, startW + dx))
+        );
+      }
+      if (direction === 's' || direction === 'se') {
+        updates.height = Math.round(
+          Math.min(limits.maxH, Math.max(limits.minH, startH + dy))
+        );
+      }
+      onUpdate(updates);
+    };
+
+    const handlePointerUp = () => {
+      isResizingRef.current = false;
+      setIsResizing(false);
+      window.removeEventListener('pointermove', handlePointerMove);
+      window.removeEventListener('pointerup', handlePointerUp);
+
+      // For auto-layout cards, ensure stored height matches actual rendered height if content is taller
+      if (!isFrameless && wrapperRef.current) {
+        const measured = Math.round(wrapperRef.current.offsetHeight);
+        if (measured > 0 && Math.abs(measured - heightRef.current) > 2) {
+          heightRef.current = measured;
+          onUpdate({ height: measured });
+        }
+      }
+    };
+
+    window.addEventListener('pointermove', handlePointerMove);
+    window.addEventListener('pointerup', handlePointerUp);
+  };
 
   const style = colorStyles[card.color] || colorStyles.default;
 
@@ -149,7 +231,12 @@ export const CardWrapper: React.FC<CardWrapperProps> = ({
       style={{
         transform: `translate3d(${card.x}px, ${card.y}px, 0)`,
         width: isBoard ? '140px' : `${card.width}px`,
-        zIndex: isSelected ? 50 : card.zIndex,
+        ...(isSticky
+          ? { height: `${card.height}px` }
+          : !isBoard
+          ? { minHeight: `${card.height}px` }
+          : {}),
+        zIndex: isSelected || isResizing ? 50 : card.zIndex,
       }}
       onMouseEnter={() => setIsHovered(true)}
       onMouseLeave={() => {
@@ -174,7 +261,8 @@ export const CardWrapper: React.FC<CardWrapperProps> = ({
             !target.closest('button') &&
             !target.closest('textarea') &&
             !target.closest('input') &&
-            !target.closest('[data-port]')
+            !target.closest('[data-port]') &&
+            !target.closest('[data-resize-handle]')
           ) {
             onDragStart(e);
           }
@@ -186,12 +274,14 @@ export const CardWrapper: React.FC<CardWrapperProps> = ({
           onConnectToCard();
         }
       }}
-      className={`absolute select-none transition-all duration-150 ${
+      className={`absolute select-none flex flex-col ${
+        isResizing ? '' : 'transition-all duration-150'
+      } ${
         isFrameless
           ? isTargetCard
             ? 'cursor-crosshair ring-2 ring-cyan-400/80 rounded-2xl'
-            : isSelected && isText
-            ? 'ring-1 ring-indigo-500/50 rounded-lg'
+            : isSelected && (isText || isSticky)
+            ? 'ring-2 ring-indigo-500/60 rounded-xl'
             : ''
           : `rounded-xl backdrop-blur-xl border ${style.bg} ${
               isTargetCard
@@ -395,14 +485,16 @@ export const CardWrapper: React.FC<CardWrapperProps> = ({
 
       {/* Card Content Body */}
       {isFrameless ? (
-        <div className="w-full">{children}</div>
+        <div className={`w-full ${isSticky ? 'h-full flex-1 min-h-0' : 'flex-1'}`}>
+          {children}
+        </div>
       ) : (
-        <div className="p-3.5 pt-2">{children}</div>
+        <div className="p-3.5 pt-2 flex-1 flex flex-col min-h-0">{children}</div>
       )}
 
       {/* Footer / Status Tag for regular cards */}
       {!isFrameless && (
-        <div className="px-3.5 pb-2.5 flex items-center justify-between text-[11px] text-neutral-400 border-t border-white/5 pt-2">
+        <div className="px-3.5 pb-2.5 flex items-center justify-between text-[11px] text-neutral-400 border-t border-white/5 pt-2 shrink-0">
           <div className="flex items-center gap-1.5">
             <select
               value={card.status || 'in_progress'}
@@ -420,6 +512,62 @@ export const CardWrapper: React.FC<CardWrapperProps> = ({
             {card.type === 'note' && card.noteData?.isCode ? 'código' : card.type}
           </span>
         </div>
+      )}
+
+      {/* Resize Handles (Right Edge, Bottom Edge, Bottom-Right Corner) */}
+      {canResize && !isConnectingActive && (
+        <>
+          {/* Right Edge Handle (Width) */}
+          <div
+            data-resize-handle="e"
+            onPointerDown={(e) => handleResizePointerDown(e, 'e')}
+            title="Arraste para alterar a largura"
+            className={`absolute top-3 bottom-4 -right-1 w-2.5 z-20 cursor-ew-resize group/re flex items-center justify-center ${
+              isHovered || isSelected || isResizing ? 'opacity-100' : 'opacity-0'
+            }`}
+          >
+            <div className="w-0.5 h-8 rounded-full bg-indigo-400/0 group-hover/re:bg-indigo-400/80 transition-colors" />
+          </div>
+
+          {/* Bottom Edge Handle (Height) */}
+          <div
+            data-resize-handle="s"
+            onPointerDown={(e) => handleResizePointerDown(e, 's')}
+            title="Arraste para alterar a altura"
+            className={`absolute left-3 right-4 -bottom-1 h-2.5 z-20 cursor-ns-resize group/rs flex items-center justify-center ${
+              isHovered || isSelected || isResizing ? 'opacity-100' : 'opacity-0'
+            }`}
+          >
+            <div className="h-0.5 w-8 rounded-full bg-indigo-400/0 group-hover/rs:bg-indigo-400/80 transition-colors" />
+          </div>
+
+          {/* Bottom-Right Corner Handle (Width + Height) */}
+          <div
+            data-resize-handle="se"
+            onPointerDown={(e) => handleResizePointerDown(e, 'se')}
+            title="Arraste para redimensionar"
+            className={`absolute -bottom-1 -right-1 w-5 h-5 z-30 cursor-nwse-resize flex items-end justify-end p-1 transition-opacity ${
+              isHovered || isSelected || isResizing
+                ? 'opacity-90 hover:opacity-100'
+                : 'opacity-0'
+            }`}
+          >
+            <span
+              className={`w-2.5 h-2.5 rounded-br border-r-2 border-b-2 transition-colors ${
+                isSticky
+                  ? 'border-black/45 hover:border-black/80'
+                  : 'border-indigo-400/80 hover:border-indigo-300'
+              }`}
+            />
+          </div>
+
+          {/* Live Dimensions Indicator while Resizing */}
+          {isResizing && (
+            <div className="absolute -bottom-7 right-0 z-50 px-2 py-0.5 rounded-md bg-neutral-900/95 border border-indigo-500/50 text-[10px] font-mono text-indigo-200 shadow-lg pointer-events-none whitespace-nowrap">
+              {Math.round(card.width)} × {Math.round(card.height)}
+            </div>
+          )}
+        </>
       )}
     </div>
   );

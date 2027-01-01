@@ -1122,6 +1122,7 @@ export const InfiniteCanvas: React.FC<InfiniteCanvasProps> = ({
               key={card.id}
               card={card}
               isSelected={isSelected}
+              zoom={viewport.zoom}
               isConnectingActive={!!connectingFrom}
               isConnectionSource={connectingFrom?.cardId === card.id}
               onConnectToPort={(port) => handleConnectToPort(card.id, port)}

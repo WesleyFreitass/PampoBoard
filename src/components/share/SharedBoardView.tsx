@@ -3,6 +3,7 @@ import { ArrowLeft, Eye, Lock, Minus, Plus, Maximize2, ChevronRight } from 'luci
 import { api } from '../../services/api';
 import { BoardCard, Connection, Zone } from '../../types/board';
 import { computeBezierPath, getPortCoordinates } from '../../utils/bezier';
+import { resolveStickyTheme } from '../../utils/stickyThemes';
 import { PampoLogo } from '../common/PampoLogo';
 
 interface SharedData {
@@ -12,13 +13,11 @@ interface SharedData {
   zones: Zone[];
 }
 
-const STICKY_COLORS: Record<string, string> = {
-  yellow: '#fef08a',
-  pink: '#fbcfe8',
-  mint: '#bbf7d0',
-  blue: '#bae6fd',
-  lavender: '#ddd6fe',
-  peach: '#fed7aa',
+const STICKY_FONT_CLASSES: Record<string, string> = {
+  small: 'text-xs',
+  normal: 'text-sm',
+  large: 'text-lg',
+  xlarge: 'text-2xl',
 };
 
 const CARD_BORDER: Record<string, string> = {
@@ -33,9 +32,15 @@ const CARD_BORDER: Record<string, string> = {
 
 const CardBody: React.FC<{ card: BoardCard; onOpenBoard: (c: BoardCard) => void }> = ({ card, onOpenBoard }) => {
   if (card.type === 'sticky') {
-    const bg = STICKY_COLORS[card.stickyData?.color || 'yellow'];
+    const theme = resolveStickyTheme(card.stickyData?.color);
+    const fontClass = STICKY_FONT_CLASSES[card.stickyData?.fontSize || 'normal'] || 'text-sm';
     return (
-      <div className="w-full h-full p-3 text-neutral-900 text-sm font-semibold whitespace-pre-wrap overflow-hidden" style={{ background: bg }}>
+      <div
+        className={`w-full h-full p-3 font-semibold whitespace-pre-wrap overflow-hidden ${fontClass} ${
+          theme.isDark ? 'text-neutral-100' : 'text-neutral-900'
+        }`}
+        style={{ background: theme.hex }}
+      >
         {card.stickyData?.text ?? card.title}
       </div>
     );
@@ -44,7 +49,13 @@ const CardBody: React.FC<{ card: BoardCard; onOpenBoard: (c: BoardCard) => void 
   if (card.type === 'text') {
     const size = { h1: 'text-4xl', h2: 'text-2xl', h3: 'text-xl', body: 'text-base' }[card.textData?.fontSize || 'body'];
     return (
-      <div className={`w-full h-full ${size} font-bold text-neutral-100 whitespace-pre-wrap overflow-hidden`} style={{ color: card.textData?.color }}>
+      <div
+        className={`w-full h-full ${size} font-bold text-neutral-100 whitespace-pre-wrap overflow-hidden`}
+        style={{
+          color: card.textData?.color,
+          ...(card.textData?.customFontSize ? { fontSize: `${card.textData.customFontSize}px`, lineHeight: 1.2 } : {}),
+        }}
+      >
         {card.textData?.text ?? card.title}
       </div>
     );
