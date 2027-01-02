@@ -11,6 +11,7 @@ import {
   LogOut,
   User as UserIcon,
   Camera,
+  Cpu,
 } from 'lucide-react';
 import { sound } from '../../utils/sound';
 import { AuthUser } from '../../services/api';
@@ -27,6 +28,7 @@ interface SidebarRailProps {
   onOpenAuth: () => void;
   onLogout: () => void;
   onOpenProfile?: () => void;
+  onOpenMcp?: () => void;
   itemsCount?: number;
 }
 
@@ -41,6 +43,7 @@ export const SidebarRail: React.FC<SidebarRailProps> = ({
   onOpenAuth,
   onLogout,
   onOpenProfile,
+  onOpenMcp,
   itemsCount = 0,
 }) => {
   const [showProfileMenu, setShowProfileMenu] = useState(false);
@@ -97,6 +100,7 @@ export const SidebarRail: React.FC<SidebarRailProps> = ({
             onClick={() => {
               sound.playClick();
               onSelectTab('settings');
+              if (!isDrawerOpen) onToggleDrawer();
             }}
             title="Configurações"
             className={`flex flex-col items-center justify-center w-12 py-2 rounded-xl text-[10px] font-medium transition-all ${
@@ -158,6 +162,26 @@ export const SidebarRail: React.FC<SidebarRailProps> = ({
             <History className="w-4 h-4 mb-0.5" />
             <span>Histórico</span>
           </button>
+
+          {/* MCP (IA) */}
+          {onOpenMcp && (
+            <button
+              type="button"
+              onClick={() => {
+                sound.playConnect();
+                onOpenMcp();
+              }}
+              title="Conectar MCP Server (Agentes de IA)"
+              className={`flex flex-col items-center justify-center w-12 py-2 rounded-xl text-[10px] font-semibold transition-all ${
+                theme === 'dark'
+                  ? 'text-cyan-400 hover:text-cyan-300 bg-cyan-500/10 hover:bg-cyan-500/20 border border-cyan-500/25'
+                  : 'text-cyan-700 hover:text-cyan-900 bg-cyan-50 hover:bg-cyan-100 border border-cyan-200'
+              }`}
+            >
+              <Cpu className="w-4 h-4 mb-0.5" />
+              <span>MCP</span>
+            </button>
+          )}
         </nav>
       </div>
 

@@ -175,6 +175,7 @@ export function App() {
         onOpenAuth={() => setIsAuthModalOpen(true)}
         onLogout={store.logout}
         onOpenProfile={() => setIsProfileModalOpen(true)}
+        onOpenMcp={() => setIsMcpModalOpen(true)}
         itemsCount={store.currentCards.length}
       />
 
