@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useState } from 'react';
 import {
   ArrowRight,
   Sparkles,
@@ -21,6 +21,9 @@ import {
   FileText,
   CheckSquare,
   Globe,
+  Terminal,
+  Copy,
+  Check,
 } from 'lucide-react';
 import { PampoLogo } from '../common/PampoLogo';
 import { sound } from '../../utils/sound';
@@ -40,6 +43,36 @@ export const LandingPage: React.FC<LandingPageProps> = ({
   onOpenRegister,
   onExploreGuest,
 }) => {
+  const [copiedMcp, setCopiedMcp] = useState<'cmd' | 'json' | null>(null);
+
+  const mcpInstallCmd = `git clone https://github.com/WesleyFreitass/PampoBoard.git
+cd PampoBoard/mcp && npm install && npm run build`;
+
+  const mcpConfigJson = `{
+  "mcpServers": {
+    "pampoboard": {
+      "command": "node",
+      "args": ["/caminho/para/PampoBoard/mcp/dist/index.js"],
+      "env": {
+        "PAMPO_API_URL": "https://pampoboard.pampo.tech",
+        "PAMPO_EMAIL": "seu-email@exemplo.com",
+        "PAMPO_PASSWORD": "sua-senha"
+      }
+    }
+  }
+}`;
+
+  const copyMcp = async (kind: 'cmd' | 'json', text: string) => {
+    try {
+      await navigator.clipboard.writeText(text);
+      sound.playConnect();
+      setCopiedMcp(kind);
+      setTimeout(() => setCopiedMcp(null), 2000);
+    } catch {
+      // ignore clipboard errors
+    }
+  };
+
   return (
     <div
       className={`min-h-screen w-full transition-colors overflow-x-hidden selection:bg-cyan-500/30 selection:text-cyan-300 font-sans ${
@@ -84,6 +117,10 @@ export const LandingPage: React.FC<LandingPageProps> = ({
             </a>
             <a href="#beneficios" className="hover:text-cyan-400 transition-colors">
               Vantagens
+            </a>
+            <a href="#mcp" className="hover:text-cyan-400 transition-colors flex items-center gap-1 text-cyan-400/90">
+              <Cpu className="w-3.5 h-3.5" />
+              <span>MCP (IA)</span>
             </a>
           </nav>
 
@@ -410,6 +447,131 @@ export const LandingPage: React.FC<LandingPageProps> = ({
                 <span>Login simplificado com Google ou GitHub e sincronização imediata.</span>
               </li>
             </ul>
+          </div>
+        </div>
+      </section>
+
+      {/* =========================================
+          5.5. MCP SERVER (AI AGENTS) SECTION
+      ========================================== */}
+      <section id="mcp" className="py-20 px-6 max-w-6xl mx-auto border-t border-white/5">
+        <div className="text-center mb-12">
+          <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full border border-cyan-500/30 bg-cyan-500/10 text-cyan-300 text-xs font-semibold mb-4">
+            <Cpu className="w-3.5 h-3.5 text-cyan-400" />
+            <span>Model Context Protocol • 40 Tools • 3 Resources • 3 Prompts</span>
+          </div>
+          <h2 className="text-3xl md:text-4xl font-black tracking-tight mb-3">
+            Controle seus quadros direto por{' '}
+            <span className="text-transparent bg-clip-text bg-gradient-to-r from-cyan-400 to-emerald-400">
+              Agentes de IA (MCP)
+            </span>
+          </h2>
+          <p className="text-neutral-400 text-sm max-w-2xl mx-auto">
+            Conecte Antigravity, Claude Desktop ou Cursor ao PampoBoard para criar projetos inteiros, conectar cards,
+            atualizar checklists/tabelas e organizar zonas com sync em tempo real.
+          </p>
+        </div>
+
+        <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 items-start">
+          {/* Left: Capabilities */}
+          <div className="space-y-4">
+            <div className="p-5 rounded-2xl bg-neutral-900/60 border border-neutral-800 space-y-3">
+              <h3 className="text-sm font-bold text-cyan-300 flex items-center gap-2 m-0">
+                <Terminal className="w-4 h-4" />
+                <span>1. Clone e compile o servidor MCP</span>
+              </h3>
+              <div className="relative">
+                <button
+                  type="button"
+                  onClick={() => copyMcp('cmd', mcpInstallCmd)}
+                  className="absolute top-2.5 right-2.5 flex items-center gap-1 px-2.5 py-1 rounded-lg text-[11px] font-semibold bg-white/10 hover:bg-white/15 text-neutral-200 transition-colors"
+                >
+                  {copiedMcp === 'cmd' ? (
+                    <>
+                      <Check className="w-3 h-3 text-emerald-400" />
+                      <span className="text-emerald-300">Copiado</span>
+                    </>
+                  ) : (
+                    <>
+                      <Copy className="w-3 h-3" />
+                      <span>Copiar</span>
+                    </>
+                  )}
+                </button>
+                <pre className="p-3.5 pr-24 rounded-xl bg-black/70 border border-white/10 text-emerald-300 text-xs font-mono overflow-x-auto m-0">
+                  {mcpInstallCmd}
+                </pre>
+              </div>
+            </div>
+
+            <div className="grid grid-cols-2 gap-3">
+              <div className="p-4 rounded-2xl bg-neutral-900/60 border border-neutral-800">
+                <div className="text-cyan-400 font-bold text-xs mb-1">Criação em Lote</div>
+                <p className="text-[11px] text-neutral-400 m-0">
+                  <code>create_cards_batch</code> monta quadros completos com zonas, 10 tipos de cards e conexões em 1 chamada.
+                </p>
+              </div>
+              <div className="p-4 rounded-2xl bg-neutral-900/60 border border-neutral-800">
+                <div className="text-emerald-400 font-bold text-xs mb-1">Delta Sync Seguro</div>
+                <p className="text-[11px] text-neutral-400 m-0">
+                  Nunca sobrescreve edições de colaboradores e aparece no seu navegador automaticamente em 1s.
+                </p>
+              </div>
+              <div className="p-4 rounded-2xl bg-neutral-900/60 border border-neutral-800">
+                <div className="text-purple-400 font-bold text-xs mb-1">Busca & Resumo</div>
+                <p className="text-[11px] text-neutral-400 m-0">
+                  Pesquise em todos os workspaces com <code>search_cards</code> ou gere relatórios com <code>get_board_summary</code>.
+                </p>
+              </div>
+              <div className="p-4 rounded-2xl bg-neutral-900/60 border border-neutral-800">
+                <div className="text-amber-400 font-bold text-xs mb-1">Config Pronta no App</div>
+                <p className="text-[11px] text-neutral-400 m-0">
+                  Dentro do app, abra <strong>Ajustes → Conectar MCP</strong> para copiar o JSON já com seu token de sessão.
+                </p>
+              </div>
+            </div>
+          </div>
+
+          {/* Right: JSON Config */}
+          <div className="p-5 rounded-2xl bg-gradient-to-br from-cyan-950/30 via-neutral-900/90 to-neutral-900 border border-cyan-500/25 space-y-3">
+            <div className="flex items-center justify-between gap-2">
+              <h3 className="text-sm font-bold text-neutral-100 m-0">
+                2. Cole no seu cliente MCP (Antigravity / Claude / Cursor)
+              </h3>
+              <button
+                type="button"
+                onClick={() => copyMcp('json', mcpConfigJson)}
+                className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold bg-cyan-500/20 hover:bg-cyan-500/30 text-cyan-200 border border-cyan-500/30 transition-colors shrink-0"
+              >
+                {copiedMcp === 'json' ? (
+                  <>
+                    <Check className="w-3.5 h-3.5 text-emerald-400" />
+                    <span className="text-emerald-300">Copiado!</span>
+                  </>
+                ) : (
+                  <>
+                    <Copy className="w-3.5 h-3.5" />
+                    <span>Copiar JSON</span>
+                  </>
+                )}
+              </button>
+            </div>
+            <pre className="p-4 rounded-xl bg-black/75 border border-white/10 text-cyan-200 text-xs font-mono overflow-x-auto leading-relaxed m-0">
+              {mcpConfigJson}
+            </pre>
+            <p className="text-[11px] text-neutral-400 m-0">
+              Também aceita <code className="text-cyan-300">PAMPO_TOKEN</code> ou login interativo via tool{' '}
+              <code className="text-cyan-300">auth_login</code>. Documentação completa em{' '}
+              <a
+                href="https://github.com/WesleyFreitass/PampoBoard/tree/main/mcp"
+                target="_blank"
+                rel="noreferrer"
+                className="text-cyan-400 hover:underline"
+              >
+                github.com/WesleyFreitass/PampoBoard/tree/main/mcp
+              </a>
+              .
+            </p>
           </div>
         </div>
       </section>

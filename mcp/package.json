@@ -1,0 +1,23 @@
+{
+  "name": "pampoboard-mcp",
+  "version": "1.0.0",
+  "description": "Complete Model Context Protocol (MCP) server for Pampo Board — manage workspaces, boards, cards, zones, connections, collaboration, and media.",
+  "type": "module",
+  "main": "dist/index.js",
+  "bin": {
+    "pampoboard-mcp": "dist/index.js"
+  },
+  "scripts": {
+    "build": "tsc",
+    "dev": "tsc --watch",
+    "start": "node dist/index.js"
+  },
+  "dependencies": {
+    "@modelcontextprotocol/sdk": "^1.12.1",
+    "zod": "^3.25.0"
+  },
+  "devDependencies": {
+    "@types/node": "^24.0.0",
+    "typescript": "^5.8.3"
+  }
+}

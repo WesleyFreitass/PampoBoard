@@ -18,6 +18,7 @@ import { SubBoardModal } from './components/modals/SubBoardModal';
 import { AuthModal } from './components/modals/AuthModal';
 import { ShareModal } from './components/modals/ShareModal';
 import { ProfileModal } from './components/modals/ProfileModal';
+import { McpModal } from './components/modals/McpModal';
 import { AuthScreen } from './components/auth/AuthScreen';
 import { LandingPage } from './components/landing/LandingPage';
 import { BoardCard } from './types/board';
@@ -35,6 +36,7 @@ export function App() {
   const [isAuthModalOpen, setIsAuthModalOpen] = useState(false);
   const [isShareModalOpen, setIsShareModalOpen] = useState(false);
   const [isProfileModalOpen, setIsProfileModalOpen] = useState(false);
+  const [isMcpModalOpen, setIsMcpModalOpen] = useState(false);
   const [expandedCardId, setExpandedCardId] = useState<string | null>(null);
   const [selectedSubBoardCard, setSelectedSubBoardCard] = useState<BoardCard | null>(null);
   const [publicView, setPublicView] = useState<'landing' | 'auth'>('landing');
@@ -200,6 +202,7 @@ export function App() {
           isSnappingEnabled={store.isSnappingEnabled}
           onToggleSnapping={() => store.setIsSnappingEnabled(!store.isSnappingEnabled)}
           onResetDefault={store.resetToDefault}
+          onOpenMcp={() => setIsMcpModalOpen(true)}
         />
       )}
 
@@ -349,6 +352,13 @@ export function App() {
           theme={store.theme}
         />
       )}
+
+      <McpModal
+        isOpen={isMcpModalOpen}
+        onClose={() => setIsMcpModalOpen(false)}
+        theme={store.theme}
+        userEmail={store.user?.email}
+      />
     </div>
   );
 }

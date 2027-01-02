@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { ChevronsLeft, Settings, Grid, Volume2, VolumeX, RotateCcw } from 'lucide-react';
+import { ChevronsLeft, Settings, Grid, Volume2, VolumeX, RotateCcw, Cpu } from 'lucide-react';
 import { sound } from '../../utils/sound';
 
 interface SettingsDrawerProps {
@@ -9,6 +9,7 @@ interface SettingsDrawerProps {
   isSnappingEnabled: boolean;
   onToggleSnapping: () => void;
   onResetDefault: () => void;
+  onOpenMcp?: () => void;
 }
 
 export const SettingsDrawer: React.FC<SettingsDrawerProps> = ({
@@ -18,6 +19,7 @@ export const SettingsDrawer: React.FC<SettingsDrawerProps> = ({
   isSnappingEnabled,
   onToggleSnapping,
   onResetDefault,
+  onOpenMcp,
 }) => {
   const [isMuted, setIsMuted] = useState(sound.isMuted());
 
@@ -99,6 +101,29 @@ export const SettingsDrawer: React.FC<SettingsDrawerProps> = ({
               Sons táteis de clique, conexão e ações do canvas.
             </p>
           </div>
+
+          {/* MCP Integration */}
+          {onOpenMcp && (
+            <button
+              type="button"
+              onClick={() => {
+                sound.playConnect();
+                onOpenMcp();
+              }}
+              className="w-full p-3 rounded-xl border border-cyan-500/30 bg-cyan-500/10 hover:bg-cyan-500/15 transition-colors text-left space-y-1"
+            >
+              <div className="flex items-center justify-between">
+                <div className="flex items-center gap-2">
+                  <Cpu className="w-4 h-4 text-cyan-400" />
+                  <span className="text-xs font-bold text-cyan-300">Conectar MCP (IA)</span>
+                </div>
+                <span className="text-[10px] font-mono text-cyan-400">40 tools</span>
+              </div>
+              <p className="text-[10px] text-neutral-400 m-0">
+                Copie o JSON pronto para Antigravity, Claude Desktop ou Cursor.
+              </p>
+            </button>
+          )}
 
           {/* Reset Template */}
           <button
