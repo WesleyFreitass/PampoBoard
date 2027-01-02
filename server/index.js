@@ -10,6 +10,8 @@ import workspaceRoutes from './routes/workspaces.js';
 import boardRoutes from './routes/boards.js';
 import uploadRoutes from './routes/upload.js';
 import shareRoutes from './routes/share.js';
+import tokenRoutes from './routes/tokens.js';
+import mcpRoutes from './routes/mcp.js';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -36,6 +38,10 @@ app.use('/api/workspaces', workspaceRoutes);
 app.use('/api/boards', boardRoutes);
 app.use('/api/upload', uploadRoutes);
 app.use('/api/share', shareRoutes);
+app.use('/api/tokens', tokenRoutes);
+
+// Remote Streamable HTTP MCP Endpoint
+app.use('/mcp', mcpRoutes);
 
 // Health check endpoint
 app.get('/api/health', (req, res) => {

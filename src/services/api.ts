@@ -233,4 +233,40 @@ export const api = {
       }>(`/share/${shareId}`);
     },
   },
+
+  tokens: {
+    async list(): Promise<{
+      tokens: Array<{
+        id: string;
+        name: string;
+        prefix: string;
+        createdAt: string;
+        lastUsedAt: string | null;
+      }>;
+    }> {
+      return request('/tokens');
+    },
+
+    async create(name: string): Promise<{
+      token: string;
+      tokenInfo: {
+        id: string;
+        name: string;
+        prefix: string;
+        createdAt: string;
+        lastUsedAt: string | null;
+      };
+    }> {
+      return request('/tokens', {
+        method: 'POST',
+        body: JSON.stringify({ name }),
+      });
+    },
+
+    async revoke(id: string): Promise<{ success: boolean }> {
+      return request(`/tokens/${encodeURIComponent(id)}`, {
+        method: 'DELETE',
+      });
+    },
+  },
 };

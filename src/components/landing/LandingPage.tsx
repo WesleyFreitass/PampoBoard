@@ -45,18 +45,14 @@ export const LandingPage: React.FC<LandingPageProps> = ({
 }) => {
   const [copiedMcp, setCopiedMcp] = useState<'cmd' | 'json' | null>(null);
 
-  const mcpInstallCmd = `git clone https://github.com/WesleyFreitass/PampoBoard.git
-cd PampoBoard/mcp && npm install && npm run build`;
+  const mcpEndpointUrl = 'https://pampoboard.pampo.tech/mcp';
 
   const mcpConfigJson = `{
   "mcpServers": {
     "pampoboard": {
-      "command": "node",
-      "args": ["/caminho/para/PampoBoard/mcp/dist/index.js"],
-      "env": {
-        "PAMPO_API_URL": "https://pampoboard.pampo.tech",
-        "PAMPO_EMAIL": "seu-email@exemplo.com",
-        "PAMPO_PASSWORD": "sua-senha"
+      "url": "https://pampoboard.pampo.tech/mcp",
+      "headers": {
+        "Authorization": "Bearer pb_SEU_TOKEN_PESSOAL"
       }
     }
   }
@@ -478,12 +474,12 @@ cd PampoBoard/mcp && npm install && npm run build`;
             <div className="p-5 rounded-2xl bg-neutral-900/60 border border-neutral-800 space-y-3">
               <h3 className="text-sm font-bold text-cyan-300 flex items-center gap-2 m-0">
                 <Terminal className="w-4 h-4" />
-                <span>1. Clone e compile o servidor MCP</span>
+                <span>1. Endpoint MCP remoto (zero instalação)</span>
               </h3>
               <div className="relative">
                 <button
                   type="button"
-                  onClick={() => copyMcp('cmd', mcpInstallCmd)}
+                  onClick={() => copyMcp('cmd', mcpEndpointUrl)}
                   className="absolute top-2.5 right-2.5 flex items-center gap-1 px-2.5 py-1 rounded-lg text-[11px] font-semibold bg-white/10 hover:bg-white/15 text-neutral-200 transition-colors"
                 >
                   {copiedMcp === 'cmd' ? (
@@ -494,14 +490,18 @@ cd PampoBoard/mcp && npm install && npm run build`;
                   ) : (
                     <>
                       <Copy className="w-3 h-3" />
-                      <span>Copiar</span>
+                      <span>Copiar URL</span>
                     </>
                   )}
                 </button>
-                <pre className="p-3.5 pr-24 rounded-xl bg-black/70 border border-white/10 text-emerald-300 text-xs font-mono overflow-x-auto m-0">
-                  {mcpInstallCmd}
+                <pre className="p-3.5 pr-28 rounded-xl bg-black/70 border border-white/10 text-emerald-300 text-xs font-mono overflow-x-auto m-0">
+                  {mcpEndpointUrl}
                 </pre>
               </div>
+              <p className="text-[11px] text-neutral-400 m-0">
+                Entre no PampoBoard, clique em <strong>MCP</strong> na barra lateral e gere um token pessoal{' '}
+                <code className="text-cyan-300">pb_...</code> em segundos.
+              </p>
             </div>
 
             <div className="grid grid-cols-2 gap-3">
@@ -560,17 +560,8 @@ cd PampoBoard/mcp && npm install && npm run build`;
               {mcpConfigJson}
             </pre>
             <p className="text-[11px] text-neutral-400 m-0">
-              Também aceita <code className="text-cyan-300">PAMPO_TOKEN</code> ou login interativo via tool{' '}
-              <code className="text-cyan-300">auth_login</code>. Documentação completa em{' '}
-              <a
-                href="https://github.com/WesleyFreitass/PampoBoard/tree/main/mcp"
-                target="_blank"
-                rel="noreferrer"
-                className="text-cyan-400 hover:underline"
-              >
-                github.com/WesleyFreitass/PampoBoard/tree/main/mcp
-              </a>
-              .
+              Funciona via <strong>Streamable HTTP</strong> sem precisar baixar nada. Gere e revogue seus tokens
+              pessoais direto no botão <strong className="text-cyan-300">MCP</strong> dentro do app.
             </p>
           </div>
         </div>
